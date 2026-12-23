@@ -148,7 +148,7 @@ def extract_features_for_data(data):
             X_test_features, y_test)
 
 
-ؤر 
+
 if __name__ == "__main__":
     data = prepare_dataset()
     feature_data = extract_features_for_data(data)
