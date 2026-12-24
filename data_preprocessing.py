@@ -2,7 +2,6 @@ import numpy as np
 import tensorflow as tf
 from sklearn.model_selection import train_test_split
 
-
 # 1. LOAD DATASET
 def load_data():
     (X_train, y_train), (X_test, y_test) = tf.keras.datasets.mnist.load_data()
@@ -415,7 +414,6 @@ def gradient_descent(weights, biases, dW, db, learning_rate):
 
     return weights, biases
 
-
 # ============================================================
 #  TRAINING MODEL
 # ============================================================
@@ -424,9 +422,9 @@ def train_model(
     X_train, y_train,
     X_val, y_val,
     weights, biases, activations,
-    epochs=50,
+    epochs=5,
     learning_rate=0.1,
-    batch_size=32
+    batch_size=300
 ):
 
     if batch_size <= 0 or epochs <= 0:
@@ -561,6 +559,42 @@ def train_model(
         )
 
     return weights, biases, history
+###########################Youssef Part###########################
+def build_model(units, activations, input_size=1296):
+    model = tf.keras.Sequential()
+    model.add(
+        tf.keras.layers.Input(shape=(input_size,))
+    )
+    for i in range(len(units)):
+        model.add(
+            tf.keras.layers.Dense(
+                units[i],
+                activation=activations[i]
+            )
+        )
+    model.add(
+        tf.keras.layers.Dense(
+            10,
+            activation="softmax"
+        )
+    )
+    model.compile(optimizer=tf.keras.optimizers.Adam(learning_rate=0.1),
+                loss="categorical_crossentropy",
+                metrics=["accuracy"]
+                )
+    return model
+
+def train_model_Tensorflow(model,X_train, y_train,X_val, y_val,epochs=5,batch_size=300):
+    history = model.fit(X_train,y_train,validation_data=(X_val, y_val),epochs=epochs,batch_size=batch_size,verbose=1)
+    return history
+
+def test_model_tensorflow(model, X_test, y_test):
+    results = model.evaluate(X_test,y_test,verbose=1,return_dict=True)
+    print("\nTest Results:")
+    print(f"Test Loss: {results['loss']:.4f}")
+    print(f"Test Accuracy: {results['accuracy'] * 100:.2f}%")
+    return results
+
 
 if __name__ == "__main__":
     data = prepare_dataset()
@@ -572,6 +606,7 @@ if __name__ == "__main__":
     print("Number of classes:", y_train.shape[1])
 
     weights, biases, activations = user_selection(input_size=1296)
+    units = [W.shape[1] for W in weights[:-1]]
 
     weights, biases, history = train_model(
         X_train_features, y_train,
@@ -587,5 +622,18 @@ if __name__ == "__main__":
         val_accuracy=history["val_accuracy"]
     )
 
-    print("Scratch results saved successfully!")
- 
+    print("Scratch results saved successfully!\n")
+###########################Youssef Part###########################
+    print("##########TensorFlow##########")
+    model = build_model(units,activations,input_size=1296)
+    model.summary()
+    history_tf = train_model_Tensorflow(model,X_train_features, y_train,X_val_features, y_val)
+    test_results = test_model_tensorflow(model,X_test_features,y_test)
+    print("\nTensorFlow Training Results:")
+    print("Training Loss:", history_tf.history["loss"][-1])
+    print("Training Accuracy:", history_tf.history["accuracy"][-1] * 100)
+    print("\nTensorFlow Validation Results:")
+    print("Validation Loss:", history_tf.history["val_loss"][-1])
+    print("Validation Accuracy:", history_tf.history["val_accuracy"][-1] * 100)
+    model.save("tensorflow_model.keras")
+    print("TensorFlow model saved successfully!")
