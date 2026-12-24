@@ -147,12 +147,445 @@ def extract_features_for_data(data):
             X_val_features, y_val,
             X_test_features, y_test)
 
+# ACTIVATION FUNCTIONS
 
+def sigmoid(z):
+
+    z = np.clip(z, -500, 500)
+
+    return 1 / (1 + np.exp(-z))
+
+
+def relu(z):
+
+    return np.maximum(0, z)
+
+
+def softmax(z):
+
+    exp_z = np.exp(
+        z - np.max(z, axis=1, keepdims=True)
+    )
+
+    return exp_z / np.sum(
+        exp_z, axis=1, keepdims=True
+    )
+
+
+def my_dense(a_in, W, b, activation):
+
+    z = np.dot(a_in, W) + b
+
+    if activation == "sigmoid":
+
+        a_out = sigmoid(z)
+
+    elif activation == "relu":
+
+        a_out = relu(z)
+
+    elif activation == "softmax":
+
+        a_out = softmax(z)
+
+    else:
+
+        raise ValueError("Unknown activation function.")
+
+    return a_out, z
+
+
+def user_selection(input_size=1296):
+
+    hidden_layer_no = int(
+        input("Enter the number of hidden layers: ")
+    )
+
+    if hidden_layer_no < 1:
+        raise ValueError("At least one hidden layer is required.")
+
+    units = []
+
+    activations = []
+
+    for i in range(hidden_layer_no):
+
+        n = int(
+            input(f"Enter number of neurons in layer {i+1}: ")
+        )
+
+        if n <= 0:
+            raise ValueError("Number of neurons must be positive.")
+
+        activation_choice = int(
+            input(
+                f"Choose activation for layer {i+1}:\n"
+                "1- sigmoid\n"
+                "2- relu\n"
+            )
+        )
+
+        if activation_choice == 1:
+
+            activation = "sigmoid"
+
+        elif activation_choice == 2:
+
+            activation = "relu"
+
+        else:
+
+            print("Wrong selection")
+
+            return None
+
+        units.append(n)
+
+        activations.append(activation)
+
+    weights = []
+
+    biases = []
+
+    n_prev = input_size
+
+    for i in range(hidden_layer_no):
+
+        n_current = units[i]
+
+        if activations[i] == "relu":
+
+            W = np.random.randn(
+                n_prev, n_current
+            ) * np.sqrt(2 / n_prev)
+
+        else:
+
+            W = np.random.randn(
+                n_prev, n_current
+            ) * np.sqrt(1 / n_prev)
+
+        b = np.zeros(n_current)
+
+        weights.append(W)
+
+        biases.append(b)
+
+        n_prev = n_current
+
+    # Output layer: 10 neurons
+
+    W_out = np.random.randn(
+        n_prev, 10
+    ) * np.sqrt(1 / n_prev)
+
+    b_out = np.zeros(10)
+
+    weights.append(W_out)
+
+    biases.append(b_out)
+
+    return weights, biases, activations
+
+
+def forward_propagation(X, weights, biases, activations):
+
+    A = X
+
+    all_A = [X]
+
+    all_Z = []
+
+    for i in range(len(weights) - 1):
+
+        A, Z = my_dense(
+            A,
+            weights[i],
+            biases[i],
+            activations[i]
+        )
+
+        all_A.append(A)
+
+        all_Z.append(Z)
+
+    output, Z_out = my_dense(
+        A,
+        weights[-1],
+        biases[-1],
+        "softmax"
+    )
+
+    all_A.append(output)
+
+    all_Z.append(Z_out)
+
+    return output, all_A, all_Z
+
+def categorical_cross_entropy(y_true, y_pred):
+
+    epsilon = 1e-7
+
+    y_pred = np.clip(
+        y_pred,
+        epsilon,
+        1 - epsilon
+    )
+
+    loss = -np.mean(
+        np.sum(
+            y_true * np.log(y_pred),
+            axis=1
+        )
+    )
+
+    return loss
+
+
+def sigmoid_derivative(z):
+
+    s = sigmoid(z)
+
+    return s * (1 - s)
+
+
+def relu_derivative(z):
+
+    return (z > 0).astype(float)
+
+
+def backpropagation(y, weights, all_A, all_Z, activations):
+
+    y = np.asarray(y)
+
+    m = y.shape[0]
+
+    L = len(weights)
+
+    dW = [None] * L
+
+    db = [None] * L
+
+    # Softmax + Cross Entropy derivative
+
+    dZ = all_A[-1] - y
+
+    for l in range(L - 1, -1, -1):
+
+        dW[l] = np.dot(
+            all_A[l].T,
+            dZ
+        ) / m
+
+        db[l] = np.sum(
+            dZ,
+            axis=0
+        ) / m
+
+        if l > 0:
+
+            dA_prev = np.dot(
+                dZ,
+                weights[l].T
+            )
+
+            activation = activations[l - 1]
+
+            if activation == "sigmoid":
+
+                dZ = dA_prev * sigmoid_derivative(
+                    all_Z[l - 1]
+                )
+
+            elif activation == "relu":
+
+                dZ = dA_prev * relu_derivative(
+                    all_Z[l - 1]
+                )
+
+    return dW, db
+
+def gradient_descent(weights, biases, dW, db, learning_rate):
+
+    for l in range(len(weights)):
+
+        weights[l] = weights[l] - learning_rate * dW[l]
+
+        biases[l] = biases[l] - learning_rate * db[l]
+
+    return weights, biases
+
+
+# ============================================================
+#  TRAINING MODEL
+# ============================================================
+
+def train_model(
+    X_train, y_train,
+    X_val, y_val,
+    weights, biases, activations,
+    epochs=50,
+    learning_rate=0.1,
+    batch_size=32
+):
+
+    if batch_size <= 0 or epochs <= 0:
+        raise ValueError("Epochs and batch size must be positive.")
+
+    m = X_train.shape[0]
+
+    history = {
+        "train_loss": [],
+        "val_loss": [],
+        "train_accuracy": [],
+        "val_accuracy": []
+    }
+
+    for epoch in range(epochs):
+
+        indices = np.random.permutation(m)
+
+        X_shuffled = X_train[indices]
+
+        y_shuffled = y_train[indices]
+
+        # Mini-batch training
+
+        for start in range(0, m, batch_size):
+
+            end = min(start + batch_size, m)
+
+            X_batch = X_shuffled[start:end]
+
+            y_batch = y_shuffled[start:end]
+
+            # Forward propagation
+
+            output, all_A, all_Z = forward_propagation(
+                X_batch,
+                weights,
+                biases,
+                activations
+            )
+
+            # Backpropagation
+
+            dW, db = backpropagation(
+                y_batch,
+                weights,
+                all_A,
+                all_Z,
+                activations
+            )
+
+            # Gradient descent
+
+            weights, biases = gradient_descent(
+                weights,
+                biases,
+                dW,
+                db,
+                learning_rate
+            )
+
+        # Training results
+
+        train_output, _, _ = forward_propagation(
+            X_train,
+            weights,
+            biases,
+            activations
+        )
+
+        train_loss = categorical_cross_entropy(
+            y_train,
+            train_output
+        )
+
+        train_predictions = np.argmax(
+            train_output,
+            axis=1
+        )
+
+        train_labels = np.argmax(
+            y_train,
+            axis=1
+        )
+
+        train_accuracy = np.mean(
+            train_predictions == train_labels
+        ) * 100
+
+        # Validation results
+
+        val_output, _, _ = forward_propagation(
+            X_val,
+            weights,
+            biases,
+            activations
+        )
+
+        val_loss = categorical_cross_entropy(
+            y_val,
+            val_output
+        )
+
+        val_predictions = np.argmax(
+            val_output,
+            axis=1
+        )
+
+        val_labels = np.argmax(
+            y_val,
+            axis=1
+        )
+
+        val_accuracy = np.mean(
+            val_predictions == val_labels
+        ) * 100
+
+        history["train_loss"].append(train_loss)
+
+        history["val_loss"].append(val_loss)
+
+        history["train_accuracy"].append(train_accuracy)
+
+        history["val_accuracy"].append(val_accuracy)
+
+        print(
+            f"Epoch {epoch + 1}/{epochs} | "
+            f"Train Loss: {train_loss:.4f} | "
+            f"Val Loss: {val_loss:.4f} | "
+            f"Train Accuracy: {train_accuracy:.2f}% | "
+            f"Val Accuracy: {val_accuracy:.2f}%"
+        )
+
+    return weights, biases, history
 
 if __name__ == "__main__":
     data = prepare_dataset()
     feature_data = extract_features_for_data(data)
 
     X_train_features, y_train, X_val_features, y_val, X_test_features, y_test = feature_data
+
     print("One image feature shape:", X_train_features[0].shape)
     print("Number of classes:", y_train.shape[1])
+
+    weights, biases, activations = user_selection(input_size=1296)
+
+    weights, biases, history = train_model(
+        X_train_features, y_train,
+        X_val_features, y_val,
+        weights, biases, activations
+    )
+
+    np.savez(
+        "scratch_results.npz",
+        train_loss=history["train_loss"],
+        val_loss=history["val_loss"],
+        train_accuracy=history["train_accuracy"],
+        val_accuracy=history["val_accuracy"]
+    )
+
+    print("Scratch results saved successfully!")
+ 
