@@ -422,9 +422,9 @@ def train_model(
     X_train, y_train,
     X_val, y_val,
     weights, biases, activations,
-    epochs=5,
-    learning_rate=0.1,
-    batch_size=300
+    epochs=15,
+    learning_rate=0.01,
+    batch_size=400
 ):
 
     if batch_size <= 0 or epochs <= 0:
@@ -578,13 +578,13 @@ def build_model(units, activations, input_size=1296):
             activation="softmax"
         )
     )
-    model.compile(optimizer=tf.keras.optimizers.Adam(learning_rate=0.1),
+    model.compile(optimizer=tf.keras.optimizers.Adam(learning_rate=0.01),
                 loss="categorical_crossentropy",
                 metrics=["accuracy"]
                 )
     return model
 
-def train_model_Tensorflow(model,X_train, y_train,X_val, y_val,epochs=5,batch_size=300):
+def train_model_Tensorflow(model,X_train, y_train,X_val, y_val,epochs=15,batch_size=400):
     history = model.fit(X_train,y_train,validation_data=(X_val, y_val),epochs=epochs,batch_size=batch_size,verbose=1)
     return history
 
@@ -594,6 +594,50 @@ def test_model_tensorflow(model, X_test, y_test):
     print(f"Test Loss: {results['loss']:.4f}")
     print(f"Test Accuracy: {results['accuracy'] * 100:.2f}%")
     return results
+######################## Arwa ########################
+def predict(test_sample, weights, biases, activations):
+    features = extract_features(test_sample)
+    features = features.reshape(1, -1)
+    output, _, _ = forward_propagation(
+        features,
+        weights,
+        biases,
+        activations
+    )
+    predicted_class = np.argmax(output, axis=1)[0]
+    print("Predicted Class:", predicted_class)
+    return predicted_class
+
+
+def test_scratch_model(
+    X_test_features,
+    y_test,
+    weights,
+    biases,
+    activations
+):
+    output, _, _ = forward_propagation(
+        X_test_features,
+        weights,
+        biases,
+        activations
+    )
+    y_pred = np.argmax(output, axis=1)
+    y_true = np.argmax(y_test, axis=1)
+    accuracy = np.mean(y_pred == y_true) * 100
+    print("\n########## Scratch Model Testing ##########")
+    print("Test Accuracy:", accuracy, "%")
+    return y_true, y_pred, accuracy
+
+
+def save_scratch_test_results(y_true, y_pred, accuracy):
+    np.savez(
+        "scratch_test_results.npz",
+        y_true=y_true,
+        y_pred=y_pred,
+        accuracy=accuracy
+    )
+    print("\nScratch test results saved successfully!")
 
 
 if __name__ == "__main__":
@@ -613,7 +657,27 @@ if __name__ == "__main__":
         X_val_features, y_val,
         weights, biases, activations
     )
+    scratch_y_true, scratch_y_pred, scratch_accuracy = test_scratch_model(
+        X_test_features,
+        y_test,
+        weights,
+        biases,
+        activations
+    )
 
+    print("\n########## Single Sample Prediction ##########")
+    predict(
+        data[4][0],
+        weights,
+        biases,
+        activations
+    )
+
+    save_scratch_test_results(
+        scratch_y_true,
+        scratch_y_pred,
+        scratch_accuracy
+    )
     np.savez(
         "scratch_results.npz",
         train_loss=history["train_loss"],
