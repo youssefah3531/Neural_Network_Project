@@ -1,6 +1,15 @@
 import numpy as np
 import tensorflow as tf
 from sklearn.model_selection import train_test_split
+import os
+import matplotlib.pyplot as plt
+from sklearn.metrics import (
+    classification_report,
+    confusion_matrix,
+    ConfusionMatrixDisplay,
+    accuracy_score,
+    f1_score
+)
 
 # 1. LOAD DATASET
 def load_data():
@@ -639,6 +648,248 @@ def save_scratch_test_results(y_true, y_pred, accuracy):
     )
     print("\nScratch test results saved successfully!")
 
+####################Jana####################
+
+def plot_results(scratch_history, tf_history):
+
+    os.makedirs("results", exist_ok=True)
+
+    # Scratch model results
+    scratch_train_loss = scratch_history["train_loss"]
+    scratch_val_loss = scratch_history["val_loss"]
+
+    scratch_train_accuracy = scratch_history["train_accuracy"]
+    scratch_val_accuracy = scratch_history["val_accuracy"]
+
+    # Tensorflow results
+    tf_train_loss = tf_history["loss"]
+    tf_val_loss = tf_history["val_loss"]
+
+    # Convert Tensorflow accuracy from decimal to percentage
+    tf_train_accuracy = np.array(tf_history["accuracy"]) * 100
+    tf_val_accuracy = np.array(tf_history["val_accuracy"]) * 100
+
+    # Epoch numbers
+    scratch_epochs = range(1, len(scratch_train_loss) + 1)
+    tf_epochs = range(1, len(tf_train_loss) + 1)
+
+    # LOSS PLOT 
+
+    plt.figure(figsize=(10, 6))
+
+    plt.plot(scratch_epochs, scratch_train_loss, label="Scratch Training Loss")
+
+    plt.plot(scratch_epochs, scratch_val_loss, label="Scratch Validation Loss")
+
+    plt.plot(tf_epochs, tf_train_loss, label="TensorFlow Training Loss")
+
+    plt.plot(tf_epochs, tf_val_loss, label="TensorFlow Validation Loss")
+
+    plt.xlabel("Epoch")
+    plt.ylabel("Loss")
+    plt.title("Training and Validation Loss Comparison")
+    plt.legend()
+    plt.grid(True)
+
+    plt.savefig(
+        "results/loss_comparison.png",
+        dpi=300,
+        bbox_inches="tight"
+    )
+
+    plt.close()
+
+    # ACCURACY PLOT 
+
+    plt.figure(figsize=(10, 6))
+
+    plt.plot(scratch_epochs, scratch_train_accuracy, label="Scratch Training Accuracy")
+
+    plt.plot(scratch_epochs, scratch_val_accuracy, label="Scratch Validation Accuracy")
+
+    plt.plot(tf_epochs, tf_train_accuracy, label="TensorFlow Training Accuracy")
+
+    plt.plot(tf_epochs, tf_val_accuracy, label="TensorFlow Validation Accuracy")
+
+    plt.xlabel("Epoch")
+    plt.ylabel("Accuracy (%)")
+    plt.title("Training and Validation Accuracy Comparison")
+    plt.legend()
+    plt.grid(True)
+
+    plt.savefig(
+        "results/accuracy_comparison.png",
+        dpi=300,
+        bbox_inches="tight"
+    )
+
+    plt.close()
+
+    print("\nLoss and accuracy plots saved successfully!")
+
+
+def compare_models(scratch_y_true, scratch_y_pred, tf_y_true, tf_y_pred):
+
+    os.makedirs("results", exist_ok=True)
+
+    labels = np.arange(10)
+    target_names = [str(i) for i in labels]
+
+    if not np.array_equal(scratch_y_true, tf_y_true):
+        raise ValueError("The test labels of both models do not match.")
+
+    # SCRATCH MODEL 
+
+    scratch_report = classification_report(
+        scratch_y_true,
+        scratch_y_pred,
+        labels=labels,
+        target_names=target_names,
+        zero_division=0
+    )
+
+    scratch_accuracy = accuracy_score(
+        scratch_y_true,
+        scratch_y_pred
+    )
+
+    scratch_f1 = f1_score(
+        scratch_y_true,
+        scratch_y_pred,
+        average="macro",
+        zero_division=0
+    )
+
+    print("\n########## SCRATCH MODEL CLASSIFICATION REPORT ############")
+    print(scratch_report)
+
+    # Scratch confusion matrix
+    scratch_cm = confusion_matrix(
+        scratch_y_true,
+        scratch_y_pred,
+        labels=labels
+    )
+
+    scratch_display = ConfusionMatrixDisplay(
+        confusion_matrix=scratch_cm,
+        display_labels=labels
+    )
+
+    fig, ax = plt.subplots(figsize=(9, 8))
+    scratch_display.plot(
+        ax=ax,
+        cmap="Blues",
+        values_format="d",
+        colorbar=False
+    )
+    ax.set_title("Scratch Model Confusion Matrix")
+    plt.tight_layout()
+    plt.savefig(
+        "results/scratch_confusion_matrix.png",
+        dpi=300,
+        bbox_inches="tight"
+    )
+    plt.close()
+
+    # TENSORFLOW MODEL 
+
+    tf_report = classification_report(
+        tf_y_true,
+        tf_y_pred,
+        labels=labels,
+        target_names=target_names,
+        zero_division=0
+    )
+
+    tf_accuracy = accuracy_score(
+        tf_y_true,
+        tf_y_pred
+    )
+
+    tf_f1 = f1_score(
+        tf_y_true,
+        tf_y_pred,
+        average="macro",
+        zero_division=0
+    )
+
+    print("\n############## TENSORFLOW CLASSIFICATION REPORT ##############")
+    print(tf_report)
+
+    # TensorFlow confusion matrix
+    tf_cm = confusion_matrix(
+        tf_y_true,
+        tf_y_pred,
+        labels=labels
+    )
+
+    tf_display = ConfusionMatrixDisplay(
+        confusion_matrix=tf_cm,
+        display_labels=labels
+    )
+
+    fig, ax = plt.subplots(figsize=(9, 8))
+    tf_display.plot(
+        ax=ax,
+        cmap="Blues",
+        values_format="d",
+        colorbar=False
+    )
+    ax.set_title("TensorFlow Confusion Matrix")
+    plt.tight_layout()
+    plt.savefig(
+        "results/tensorflow_confusion_matrix.png",
+        dpi=300,
+        bbox_inches="tight"
+    )
+    plt.close()
+
+    # MODEL COMPARISON
+
+    print("\n########## MODEL COMPARISON ############")
+
+    print(f"Scratch Model Accuracy: {scratch_accuracy * 100:.2f}%")
+    print(f"TensorFlow Accuracy: {tf_accuracy * 100:.2f}%")
+
+    print(f"Scratch Model Macro F1: {scratch_f1:.4f}")
+    print(f"TensorFlow Macro F1: {tf_f1:.4f}")
+
+    if scratch_accuracy > tf_accuracy:
+        best_model = "Scratch Model"
+
+    elif tf_accuracy > scratch_accuracy:
+        best_model = "TensorFlow Model"
+
+    elif scratch_f1 > tf_f1:
+        best_model = "Scratch Model"
+
+    elif tf_f1 > scratch_f1:
+        best_model = "TensorFlow Model"
+
+    else:
+        best_model = "Tie"
+
+    print("\nBest Model:", best_model)
+
+    # Save the classification reports and comparison
+    with open("results/evaluation_results.txt", "w", encoding="utf-8") as file:
+
+        file.write("SCRATCH MODEL CLASSIFICATION REPORT\n")
+        file.write(scratch_report)
+
+        file.write("\n\nTENSORFLOW CLASSIFICATION REPORT\n")
+        file.write(tf_report)
+
+        file.write("\n\nMODEL COMPARISON\n")
+        file.write(f"Scratch Accuracy: {scratch_accuracy * 100:.2f}%\n")
+        file.write(f"TensorFlow Accuracy: {tf_accuracy * 100:.2f}%\n")
+        file.write(f"Scratch Macro F1: {scratch_f1:.4f}\n")
+        file.write(f"TensorFlow Macro F1: {tf_f1:.4f}\n")
+        file.write(f"Best Model: {best_model}\n")
+
+    print("\nComparison results and confusion matrices saved!")
+
+    return best_model
 
 if __name__ == "__main__":
     data = prepare_dataset()
@@ -701,3 +952,26 @@ if __name__ == "__main__":
     print("Validation Accuracy:", history_tf.history["val_accuracy"][-1] * 100)
     model.save("tensorflow_model.keras")
     print("TensorFlow model saved successfully!")
+
+########################## Jana ##############################
+
+    tf_predictions = model.predict(
+        X_test_features,
+        verbose=0
+    )
+
+    tf_y_pred = np.argmax(tf_predictions, axis=1)
+    tf_y_true = np.argmax(y_test, axis=1)
+
+    plot_results(
+        history,
+        history_tf.history
+    )
+
+    best_model = compare_models(
+        scratch_y_true,
+        scratch_y_pred,
+        tf_y_true,
+        tf_y_pred
+    )
+    print("Evaluation results saved successfully!")
