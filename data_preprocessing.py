@@ -456,7 +456,6 @@ def train_model(
 
         y_shuffled = y_train[indices]
 
-        # Mini-batch training
 
         for start in range(0, m, batch_size):
 
@@ -466,7 +465,6 @@ def train_model(
 
             y_batch = y_shuffled[start:end]
 
-            # Forward propagation
 
             output, all_A, all_Z = forward_propagation(
                 X_batch,
@@ -475,8 +473,7 @@ def train_model(
                 activations
             )
 
-            # Backpropagation
-
+        
             dW, db = backpropagation(
                 y_batch,
                 weights,
@@ -485,7 +482,7 @@ def train_model(
                 activations
             )
 
-            # Gradient descent
+
 
             weights, biases = gradient_descent(
                 weights,
@@ -495,7 +492,6 @@ def train_model(
                 learning_rate
             )
 
-        # Training results
 
         train_output, _, _ = forward_propagation(
             X_train,
@@ -523,7 +519,6 @@ def train_model(
             train_predictions == train_labels
         ) * 100
 
-        # Validation results
 
         val_output, _, _ = forward_propagation(
             X_val,
